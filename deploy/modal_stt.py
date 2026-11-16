@@ -36,11 +36,13 @@ if GPU:
     # onnxruntime-gpu needs the CUDA 12 and cuDNN 9 libraries, which this base image carries
     image = (modal.Image.from_registry("nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04", add_python="3.11")
              .pip_install_from_requirements(str(ROOT / "requirements.txt"))
+             .pip_install_from_requirements(str(ROOT / "requirements-worker.txt"))
              .pip_install_from_requirements(str(ROOT / "requirements-local.txt"))
              .run_commands("pip uninstall -y onnxruntime", "pip install 'onnxruntime-gpu>=1.20.0'"))
 else:
     image = (modal.Image.debian_slim(python_version="3.11")
              .pip_install_from_requirements(str(ROOT / "requirements.txt"))
+             .pip_install_from_requirements(str(ROOT / "requirements-worker.txt"))
              .pip_install_from_requirements(str(ROOT / "requirements-local.txt")))
 image = image.env(env).add_local_python_source("config", "speech", "observability")
 

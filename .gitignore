@@ -63,3 +63,6 @@ deployment.md
 assets/phrases/**/hi_IN-priyamvada-medium/
 assets/phrases/**/marin/
 assets/phrases/**/maya-*/
+
+.vercel
+.env*

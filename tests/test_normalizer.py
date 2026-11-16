@@ -37,13 +37,17 @@ def test_abbreviation_normalization():
 
 
 def test_misread_hindi_words_go_to_the_voice_in_devanagari():
-    assert HinglishNormalizer.normalize("Main bhi theek hoon.") == "Main bhi ठीक hoon."
+    assert HinglishNormalizer.normalize("Main bhi theek hoon.") == "मैं bhi ठीक hoon."
+    assert HinglishNormalizer.normalize("Maine demo book kar diya, main aapko bhejti hoon.") == \
+        "मैंने demo book kar diya, मैं aapko bhejti hoon."
+    assert HinglishNormalizer.normalize("Hum domain aur maintenance dekhte hain.") == \
+        "Hum domain aur maintenance dekhte hain."  # only the whole word changes
     assert HinglishNormalizer.normalize("Details WhatsApp par aa jayengi.") == "Details WhatsApp par आ जाएँगी."
     assert HinglishNormalizer.normalize("Sab ho jayenge.") == "Sab ho जाएँगे."  # no "aa" added where there was none
 
 
 def test_brand_name_is_spoken_as_one_word():
-    assert HinglishNormalizer.normalize("Main Navyakta AI se bol rahi hoon.") == "Main नव्यक्ता A I se bol rahi hoon."
+    assert HinglishNormalizer.normalize("Main Navyakta AI se bol rahi hoon.") == "मैं नव्यक्ता A I se bol rahi hoon."
 
 
 def test_dates_times_and_ranges():

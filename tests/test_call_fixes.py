@@ -476,3 +476,33 @@ async def test_website_demo_answers_navix_questions_only_with_no_sales_flow():
     assert "CURRENT STAGE" not in system  # none of the sales flow
     turn = await e.pre_turn("mujhe dobara call mat karna")
     assert turn is not None and turn.intent == "opt_out"  # safety checks still run on the demo
+
+
+async def test_call_is_saved_before_the_job_exits_when_close_and_shutdown_race():
+    """The session's close event starts the save; the shutdown callback must wait for it, not return early."""
+    import asyncio
+    from types import SimpleNamespace
+    from agent.worker import CallSession
+
+    saved = []
+
+    async def slow_finalize(engine, duration):
+        recorder.finalized = True
+        await asyncio.sleep(0.05)  # the database write
+        saved.append(duration)
+
+    async def drain_observer(timeout):
+        return None
+
+    recorder = SimpleNamespace(finalized=False, finalize=slow_finalize)
+    call = CallSession.__new__(CallSession)
+    call.recorder, call._finalizing, call.started = recorder, None, None
+    call.engine = SimpleNamespace(drain_observer=drain_observer)
+    call.latencies_ms, call.false_interruptions, call.agent_talk_seconds = [], 0, 0.0
+
+    first = asyncio.create_task(call.finalize())  # session "close" event
+    await asyncio.sleep(0)
+    await call.finalize()  # job shutdown callback
+    assert saved == [0.0]  # the write finished before shutdown carried on
+    await first
+    assert saved == [0.0]  # and ran once

@@ -42,7 +42,7 @@ git clone <repo url>
 cd <repo folder>
 python -m venv .venv
 .venv\Scripts\activate                       # Linux/WSL: source .venv/bin/activate
-pip install -r requirements.txt -r requirements-local.txt
+pip install -r requirements.txt -r requirements-worker.txt -r requirements-local.txt
 cd frontend; npm install; cd ..
 copy .env.example .env                       # Linux/WSL: cp .env.example .env
 ```

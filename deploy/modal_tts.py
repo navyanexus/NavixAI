@@ -31,6 +31,7 @@ image = (
     # driver's stub on a build machine without a GPU; at run time the real driver is used.
     .env({"CC": "gcc", "CXX": "g++", "LIBRARY_PATH": "/usr/local/cuda/lib64/stubs"})
     .pip_install_from_requirements(str(ROOT / "requirements.txt"))
+    .pip_install_from_requirements(str(ROOT / "requirements-worker.txt"))
     .pip_install_from_requirements(str(ROOT / "requirements-local.txt"))
     # Svara's model runs on the GPU only with a CUDA build of llama.cpp. The build machine has no GPU, so the
     # GPU generations are named: T4 (75), A100 (80), A10G (86), L4 (89).

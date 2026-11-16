@@ -32,6 +32,8 @@ HINDI_SPELLINGS: Dict[str, str] = {
     r"\b[Aa]a jayenge\b": "आ जाएँगे",
     r"\bjayengi\b": "जाएँगी",  # applied after the "aa ..." forms above
     r"\bjayenge\b": "जाएँगे",
+    r"\b[Mm]ain\b": "मैं",  # "main" (I) was read as the English word; English calls skip this pass
+    r"\b[Mm]aine\b": "मैंने",
 }
 
 

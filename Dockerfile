@@ -8,8 +8,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+COPY requirements.txt requirements-worker.txt ./
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt -r requirements-worker.txt
 
 # Final Runtime Image
 FROM python:3.11-slim

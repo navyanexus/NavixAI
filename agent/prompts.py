@@ -20,7 +20,9 @@ _SCRIPT_RULE = {
 
 # The campaign's language. Clients see Hinglish as "Hindi".
 _LANGUAGE_RULE = {
-    "hinglish": "You speak natural, warm Hinglish (Hindi mixed with English) the way urban Indians talk on the phone.",
+    "hinglish": "You speak natural, warm Hinglish (Hindi mixed with English) the way urban Indians talk on the phone. "
+                "'main' always means मैं (I): never use the English word 'main', say 'sabse important' or 'khaas' "
+                "instead.",
     "english": "You speak only natural, warm, simple Indian English, even when the customer mixes in Hindi. The examples, "
                "tool results and approved answers below are often in Hinglish: say the same thing in English and keep "
                "every name, number, date and time exactly.",

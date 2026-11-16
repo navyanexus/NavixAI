@@ -276,6 +276,7 @@ class CallSession:
         self.false_interruptions = 0
         self.time_limit: Optional[asyncio.Task] = None
         self._ending = False
+        self._finalizing: Optional[asyncio.Task] = None
 
     def mark_answered(self) -> None:
         """Duration and billing count from the moment the customer picks up."""
@@ -462,6 +463,13 @@ class CallSession:
         self.ctx.shutdown(reason=f"outcome:{self.engine.outcome}")
 
     async def finalize(self) -> None:
+        # The session's close event and the job's shutdown callback both call this; the second caller must wait for
+        # the save already running, or the job process exits mid-write and the call stays "in progress", unbilled.
+        if self._finalizing is None:
+            self._finalizing = asyncio.create_task(self._finalize())
+        await asyncio.shield(self._finalizing)
+
+    async def _finalize(self) -> None:
         if self.recorder.finalized:
             return
         await self.engine.drain_observer(timeout=2)

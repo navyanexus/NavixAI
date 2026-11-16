@@ -47,6 +47,12 @@ Future scope (not built; keep it this way until approved):
   hidden in the portal.
 - Sending SMS/WhatsApp messages and payment links. The code stays; the agent never offers a payment link.
 - MCP servers for operations (database, calendar, CRM).
+- Switching language mid-call. Today the language is fixed per campaign, so a Hindi call keeps replying in Hinglish
+  even if the customer switches to English. Planned first step (about 2 days plus test calls): the agent replies in
+  the language the customer used last and tags each reply; code-written lines follow that tag; English sentences skip
+  the Hindi spelling fixes. STT and the voice stay as they are. Full switching later (about 5-6 days): Sarvam STT
+  auto-detect (`language_code: "unknown"`, no extra charge, but not confirmed on streaming and slower) and the voice
+  language chosen per sentence. Token cost is under ₹0.01 per minute.
 
 Lead results:
 
@@ -112,7 +118,7 @@ All of this lives in `agent/dialogue.py` (`DialogueEngine`), which phone calls, 
 ## Run it locally
 
 ```powershell
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-worker.txt
 docker compose up -d postgres redis livekit      # dev services
 python -m alembic upgrade head                   # schema
 python -m database.seed_data                     # demo client, approved catalog, offers, playbook, demo slots
@@ -226,7 +232,7 @@ with the link.
 ```powershell
 git clone <this repo>; cd <repo folder>
 python -m venv .venv; .venv\Scripts\activate          # Linux/WSL: python3 -m venv .venv; source .venv/bin/activate
-pip install -r requirements.txt -r requirements-local.txt
+pip install -r requirements.txt -r requirements-worker.txt -r requirements-local.txt
 copy .env.example .env                                 # Linux/WSL: cp .env.example .env
 ```
 
