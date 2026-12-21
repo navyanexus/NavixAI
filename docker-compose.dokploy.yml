@@ -1,0 +1,146 @@
+# Production stack for one VPS, deployed as a Dokploy "Compose" app.
+# Dokploy writes the Environment tab to .env next to this file; every service reads it.
+#
+# Extra values this file needs in the Environment tab (besides the usual app settings):
+#   POSTGRES_PASSWORD   long random string
+#   LIVEKIT_API_KEY     e.g. APIxxxxxxxx (any string you choose)
+#   LIVEKIT_API_SECRET  long random string (32+ characters)
+#   LIVEKIT_DOMAIN      e.g. livekit.example.com (browsers connect to wss://LIVEKIT_DOMAIN)
+#   CORS_ORIGINS        e.g. https://app.example.com
+#
+# Domains (Dokploy, Domains tab): app domain -> service "api", port 8000;
+# LiveKit domain -> service "livekit", port 7880. HTTPS on both.
+#
+# Open on the VPS firewall: 80/tcp, 443/tcp, 7881/tcp, 7882/udp (call audio, browsers),
+# 5060/udp+tcp and 10000-10100/udp (SIP and phone audio, Plivo).
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: voiceagent
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    # Published on localhost only, for the SIP service (host networking)
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  livekit:
+    image: livekit/livekit-server:latest
+    restart: unless-stopped
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: true
+        redis:
+          address: redis:6379
+        keys:
+          ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+    ports:
+      - "127.0.0.1:7880:7880"   # signaling for the SIP service; browsers use the Dokploy domain
+      - "7881:7881"             # WebRTC over TCP (fallback)
+      - "7882:7882/udp"         # WebRTC over UDP (all calls share one port)
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - default
+      - dokploy-network
+
+  # Phone calls: LiveKit <-> Plivo Zentrunk. Host networking because SIP and RTP
+  # need the VPS's real IP and a UDP port range.
+  sip:
+    image: livekit/sip:latest
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      SIP_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY}
+        api_secret: ${LIVEKIT_API_SECRET}
+        ws_url: ws://127.0.0.1:7880
+        redis:
+          address: 127.0.0.1:6379
+        sip_port: 5060
+        rtp_port: 10000-10100
+        use_external_ip: true
+        logging:
+          level: info
+    depends_on:
+      - livekit
+
+  # Portal + API. Applies database migrations on every start, then serves.
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment: &app_env
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@postgres:5432/voiceagent
+      REDIS_URL: redis://redis:6379/0
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_PUBLIC_URL: wss://${LIVEKIT_DOMAIN}
+    command: ["sh", "-c", "python -m alembic upgrade head && uvicorn campaign.api:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - default
+      - dokploy-network
+
+  # Dialer, CRM webhooks, post-call summaries and recording retention
+  background:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment: *app_env
+    command: ["python", "-m", "campaign.background"]
+    depends_on:
+      api:
+        condition: service_started
+
+  # Call agent
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment: *app_env
+    command: ["python", "-m", "agent.worker", "start"]
+    # Lets calls in progress finish before a redeploy stops the old worker
+    stop_grace_period: 10m
+    depends_on:
+      api:
+        condition: service_started
+      livekit:
+        condition: service_started
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  dokploy-network:
+    external: true
