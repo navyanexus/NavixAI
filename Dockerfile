@@ -9,7 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt requirements-worker.txt ./
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt -r requirements-worker.txt
+RUN pip install --no-cache-dir --upgrade pip \
+ && pip install --no-cache-dir --prefix=/install -r requirements.txt -r requirements-worker.txt
 
 # Portal build (frontend/dist is git-ignored, so the image builds it)
 FROM node:20-slim as frontend
